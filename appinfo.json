@@ -1,0 +1,9 @@
+{
+  "id": "com.kurt27.anlik_sohbet_pro_v_dlzgyqj",
+  "version": "1.0.0",
+  "vendor": "Kurt27 Studio",
+  "type": "web",
+  "main": "index.html",
+  "title": "Anlık Sohbet Pro v2.5",
+  "icon": "icon.png"
+}
