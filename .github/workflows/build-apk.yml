@@ -24,26 +24,26 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Web Dosyalarını Hazırla ve Bağımlılıkları Kur
+      - name: HTML Dosyasını Otomatik Bul ve Bağımlılıkları Kur
         run: |
+          echo "=== Depodaki Mevcut Dosyalar ==="
+          find . -maxdepth 4 -not -path '*/.*'
+
           mkdir -p www
-          if [ -f "index.html" ]; then
-            cp index.html www/index.html
+          FOUND_HTML=$(find . -maxdepth 5 -type f \( -iname "index.html" -o -iname "index.html.*" -o -iname "*index*.html" \) -not -path "./www/*" -not -path "./android/*" -not -path "./node_modules/*" | head -n 1)
+
+          if [ -n "$FOUND_HTML" ]; then
+            echo "Bulunan HTML dosyası: $FOUND_HTML"
+            cp "$FOUND_HTML" www/index.html
           else
-            FOUND_HTML=$(find . -maxdepth 3 -name "index.html" -not -path "./www/*" | head -n 1)
-            if [ -n "$FOUND_HTML" ]; then
-              cp "$FOUND_HTML" www/index.html
-            else
-              echo "HATA: index.html bulunamadı!"
-              exit 1
-            fi
+            echo "HATA: Depoda hiçbir HTML dosyası bulunamadı! Lütfen dosyayı GitHub'a yüklediğinizden emin olun."
+            exit 1
           fi
 
           if [ ! -f "package.json" ]; then
             npm init -y
           fi
 
-          # Tüm Capacitor paketlerini v6 olarak sabitle (ERESOLVE hatasını önler)
           npm install @capacitor/core@^6.1.2 @capacitor/cli@^6.1.2 @capacitor/android@^6.1.2 @capacitor/local-notifications@^6.1.1 @capacitor/filesystem@^6.0.1 @capacitor/share@^6.0.2 --legacy-peer-deps
 
       - name: Capacitor Android Projesini Yapılandır
