@@ -10,7 +10,7 @@
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <style>
         /* ==========================================================================
-1. CSS DEĞİŞKENLERİ VE TEMA SİSTEMİ
+           1. CSS DEĞİŞKENLERİ VE TEMA SİSTEMİ
            ========================================================================== */
         :root {
             --bg-app: #f1f5f9;
@@ -61,7 +61,7 @@
         }
 
         /* ==========================================================================
-2. TEMEL DÜZEN VE MOBİL / CAPACITOR UYUMU
+           2. TEMEL DÜZEN VE MOBİL / CAPACITOR UYUMU
            ========================================================================== */
         *, *::before, *::after {
             box-sizing: border-box;
@@ -106,7 +106,7 @@
         .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         /* ==========================================================================
-3. ANA UYGULAMA İSKELETİ (SPLIT PANE)
+           3. ANA UYGULAMA İSKELETİ (SPLIT PANE)
            ========================================================================== */
         .app-shell {
             flex: 1;
@@ -152,7 +152,7 @@
         }
 
         /* ==========================================================================
-4. ÜST BAŞLIKLAR VE BUTONLAR
+           4. ÜST BAŞLIKLAR VE BUTONLAR
            ========================================================================== */
         .top-bar {
             height: 62px;
@@ -269,7 +269,7 @@
         }
 
         /* ==========================================================================
-5. SOL PANEL: ARAMA, AKTİF KULLANICILAR VE ODA LİSTESİ
+           5. SOL PANEL: ARAMA, AKTİF KULLANICILAR VE ODA LİSTESİ
            ========================================================================== */
         .search-box {
             padding: 10px 12px;
@@ -365,7 +365,7 @@
         }
 
         /* ==========================================================================
-6. SOHBET AKIŞI VE MESAJ BALONLARI
+           6. SOHBET AKIŞI VE MESAJ BALONLARI
            ========================================================================== */
         .chat-search-bar {
             padding: 8px 14px;
@@ -594,7 +594,7 @@
         .act-btn.del:hover { color: var(--danger); }
 
         /* ==========================================================================
-7. ALT MESAJ YAZMA ALANI (COMPOSER)
+           7. ALT MESAJ YAZMA ALANI (COMPOSER)
            ========================================================================== */
         .typing-pill-bar {
             padding: 4px 16px;
@@ -758,7 +758,7 @@
         .emoji-btn:hover { background: var(--bg-hover); }
 
         /* ==========================================================================
-8. MODALLAR VE TOAST BİLDİRİMLERİ
+           8. MODALLAR VE TOAST BİLDİRİMLERİ
            ========================================================================== */
         .modal-backdrop {
             position: fixed;
@@ -951,20 +951,28 @@
                 </button>
             </div>
 
-            <!-- Cihaz İzinleri & Bildirim Testi -->
+            <!-- Cihaz İzinleri, Pil Ayarı & Bildirim Testi -->
             <div style="padding: 12px; border-radius: 14px; background: var(--bg-input); margin-bottom: 12px;">
                 <div class="flex items-center justify-between" style="margin-bottom: 6px;">
-                    <span style="font-size: 13px; font-weight: 700;">🔔 Android Anlık Bildirim & İzinler</span>
+                    <span style="font-size: 13px; font-weight: 700;">🔔 Android Anlık Bildirim & Sistem İzinleri</span>
                 </div>
                 <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 10px;">
-                    Uygulama arka plandayken WhatsApp gibi bildirim düşmesi için bildirim kanalını onaylayın.
+                    Uygulama kapalı veya ekran kilitliyken bildirim almak için izinleri onaylayın ve pil kısıtlamasını kaldırın.
                 </p>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
                     <button type="button" class="btn-primary" style="padding: 9px; font-size: 12.5px;" onclick="requestAndroidPermissions()">
                         ✅ İzinleri Aç
                     </button>
                     <button type="button" class="btn-secondary" style="padding: 9px; font-size: 12.5px;" onclick="sendTestSystemNotification()">
                         🔔 Bildirim Test Et
+                    </button>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <button type="button" class="btn-secondary" style="padding: 8px; font-size: 12px;" onclick="openNativeBatterySettings()">
+                        🔋 Pil Kısıtlamasını Kaldır
+                    </button>
+                    <button type="button" class="btn-secondary" style="padding: 8px; font-size: 12px;" onclick="openNativeAppSettings()">
+                        ⚙️ Uygulama İzin Ayarları
                     </button>
                 </div>
             </div>
@@ -976,7 +984,7 @@
                     <span class="conn-badge" id="modal-conn-status">Bağlanıyor...</span>
                 </div>
                 <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 10px;">
-                    Aynı davet koduna (örn: <b>GENEL1</b>) giren farklı telefonlar internet üzerinden anında mesajlaşır.
+                    Aynı davet koduna (örn: <b>GENEL1</b>) giren farklı telefonlar ve bilgisayarlar anında mesajlaşır.
                 </p>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                     <button type="button" class="btn-secondary" onclick="simulateIncomingPartner()">
@@ -1202,6 +1210,37 @@
         let bc = null;
         try { bc = new BroadcastChannel('anlik_sohbet_live_v26'); } catch (e) {}
 
+        // Android Yerel Arka Plan Servisi Senkronizasyonu (ChatKeepAliveService)
+        function syncNativeAndroidBackgroundService() {
+            try {
+                if (window.AndroidNativeBridge && window.AndroidNativeBridge.syncRoomsAndUser) {
+                    const userId = state.user?.id || '';
+                    const codes = state.rooms.map(r => (r.code || '').toUpperCase()).filter(Boolean).join(',');
+                    window.AndroidNativeBridge.syncRoomsAndUser(userId, codes || 'GENEL1,NOBET2,TEKNO3');
+                }
+            } catch (e) {}
+        }
+
+        window.openNativeAppSettings = () => {
+            try {
+                if (window.AndroidNativeBridge && window.AndroidNativeBridge.openAppPermissionSettings) {
+                    window.AndroidNativeBridge.openAppPermissionSettings();
+                } else {
+                    window.requestAndroidPermissions();
+                }
+            } catch (e) {}
+        };
+
+        window.openNativeBatterySettings = () => {
+            try {
+                if (window.AndroidNativeBridge && window.AndroidNativeBridge.requestBatteryUnrestricted) {
+                    window.AndroidNativeBridge.requestBatteryUnrestricted();
+                } else {
+                    showToast('Arka plan pil ayarı yalnızca Android uygulamada çalışır.', 'info');
+                }
+            } catch (e) {}
+        };
+
         // Mobil sanal klavye açıldığında alt çubuğu yukarı kaydır
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', () => {
@@ -1226,6 +1265,7 @@
         }
 
         document.addEventListener('visibilitychange', () => {
+            syncNativeAndroidBackgroundService();
             if (document.visibilityState === 'visible') {
                 requestScreenWakeLock();
                 if (!state.mqttClient || !state.mqttConnected) {
@@ -1234,7 +1274,6 @@
                     broadcastPresence(null);
                 }
             } else {
-                // Arka plana geçerken son çevrimiçi durumunu gönder ve bağlantıyı açık tut
                 broadcastPresence(null);
             }
         });
@@ -1301,11 +1340,11 @@
             } catch (e) {
                 report.push('Mikrofon: Kapalı');
             }
+            syncNativeAndroidBackgroundService();
             showToast(report.length ? report.join(' • ') : 'İzinler güncellendi', 'success');
         };
 
         async function triggerNativeNotification(senderName, text, roomId = null, forceTest = false) {
-            // Uygulama aktif odakta açıkken tekrar bildirim çıkarma (test hariç)
             if (!forceTest && document.hasFocus() && document.visibilityState === 'visible') return;
 
             try {
@@ -1361,6 +1400,9 @@
                         localStorage.setItem(key, JSON.stringify(compact));
                     } catch (_) {}
                 }
+            }
+            if (key === 'asp_v2_user' || key === 'asp_v2_rooms') {
+                syncNativeAndroidBackgroundService();
             }
         }
 
@@ -1465,6 +1507,7 @@
             state.rooms.forEach(r => {
                 state.mqttClient.subscribe(mqttTopic(r.code.toUpperCase()), { qos: 1 });
             });
+            syncNativeAndroidBackgroundService();
         }
 
         function publishMqttPacket(roomId, type, payload) {
@@ -1482,1234 +1525,3 @@
             initLiveMqttEngine();
             showToast('Canlı sunucuya yeniden bağlanılıyor...', 'info');
         };
-
-        // ----------------------------------------------------------------------
-        // BAŞLATMA VE FIREBASE OPSİYONEL BULUT MOTORU
-        // ----------------------------------------------------------------------
-        async function bootstrapApp() {
-            buildProfilePickerUI();
-            buildEmojiPickerUI();
-            loadLocalData();
-            handleResponsiveLayout();
-            window.addEventListener('resize', handleResponsiveLayout);
-
-            const savedUser = safeGetStorage('asp_v2_user', null);
-            if (savedUser && savedUser.name) {
-                state.user = savedUser;
-                applyUserToHeader();
-                document.getElementById('profile-modal').classList.add('hidden');
-            } else {
-                randomizeProfile();
-            }
-
-            const customCfg = localStorage.getItem('asp_v2_custom_firebase') || '';
-            document.getElementById('custom-firebase-input').value = customCfg;
-
-            selectRoom(state.activeRoomId, false);
-            setupNotificationClickListener();
-            requestScreenWakeLock();
-
-            // 1. Gerçek zamanlı çoklu cihaz ağını başlat
-            initLiveMqttEngine();
-            // 2. Özel Firebase config varsa onu da paralel bağla
-            await initFirebaseEngine();
-
-            setTimeout(() => { window.requestAndroidPermissions(); }, 1000);
-
-            broadcastPresence(null);
-            setInterval(() => broadcastPresence(null), 5000);
-            setInterval(pruneStaleUsers, 7000);
-        }
-
-        async function initFirebaseEngine() {
-            let configObj = null;
-            try {
-                if (typeof window.__firebase_config !== 'undefined' && window.__firebase_config) {
-                    configObj = typeof window.__firebase_config === 'string' ? JSON.parse(window.__firebase_config) : window.__firebase_config;
-                }
-            } catch (e) {}
-
-            if (!configObj) {
-                try {
-                    const customRaw = localStorage.getItem('asp_v2_custom_firebase');
-                    if (customRaw && customRaw.trim().startsWith('{')) configObj = JSON.parse(customRaw);
-                } catch (e) {}
-            }
-
-            if (!configObj || !configObj.apiKey) return;
-
-            try {
-                const existingApps = getApps();
-                for (const app of existingApps) await deleteApp(app).catch(() => {});
-
-                const fbApp = initializeApp(configObj);
-                state.auth = getAuth(fbApp);
-                state.db = getFirestore(fbApp);
-
-                if (typeof window.__initial_auth_token !== 'undefined' && window.__initial_auth_token) {
-                    await signInWithCustomToken(state.auth, window.__initial_auth_token);
-                } else {
-                    await signInAnonymously(state.auth);
-                }
-
-                state.cloudConnected = true;
-                setConnectionStatus('Canlı Bulut + Ağ', true);
-                attachCloudListeners();
-            } catch (err) {
-                state.cloudConnected = false;
-            }
-        }
-
-        function setConnectionStatus(label, isOnline) {
-            const badge = document.getElementById('conn-badge');
-            const text = document.getElementById('conn-badge-text');
-            const modalStatus = document.getElementById('modal-conn-status');
-            if (text) text.textContent = label;
-            if (modalStatus) modalStatus.textContent = label;
-            if (badge) {
-                badge.className = isOnline ? 'conn-badge' : 'conn-badge offline';
-            }
-        }
-
-        function attachCloudListeners() {
-            if (!state.cloudConnected || !state.db || !state.auth?.currentUser) return;
-            if (state.unsubRooms) state.unsubRooms();
-            if (state.unsubPresence) state.unsubPresence();
-
-            const roomsRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'rooms');
-            state.unsubRooms = onSnapshot(roomsRef, (snap) => {
-                const merged = [...DEFAULT_ROOMS];
-                snap.forEach(d => {
-                    const r = { id: d.id, ...d.data() };
-                    if (!merged.some(x => x.id === r.id || x.code === r.code)) merged.push(r);
-                });
-                state.rooms = merged;
-                safeSetStorage('asp_v2_rooms', state.rooms);
-                renderRoomList();
-                subscribeMqttActiveRoom();
-            }, () => {});
-
-            const presRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'presence');
-            state.unsubPresence = onSnapshot(presRef, (snap) => {
-                const now = Date.now();
-                snap.forEach(d => {
-                    const p = d.data();
-                    if (now - (p.clientTime || 0) < 25000) state.onlineUsers[d.id] = p;
-                });
-                renderOnlineUsers();
-                renderTypingIndicator();
-            }, () => {});
-
-            subscribeRoomMessages(state.activeRoomId);
-        }
-
-        function subscribeRoomMessages(roomId) {
-            if (state.unsubMessages) {
-                state.unsubMessages();
-                state.unsubMessages = null;
-            }
-            if (!state.cloudConnected || !state.db || !state.auth?.currentUser) return;
-
-            const msgsRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', `messages_${roomId}`);
-            state.unsubMessages = onSnapshot(msgsRef, (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-                list.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-
-                const oldList = state.messages[roomId] || [];
-                const isNewIncoming = list.length > oldList.length;
-                state.messages[roomId] = list;
-                safeSetStorage('asp_v2_messages', state.messages);
-
-                if (roomId === state.activeRoomId) renderMessages(isNewIncoming);
-                renderRoomList();
-
-                if (isNewIncoming) {
-                    const newest = list[list.length - 1];
-                    if (newest && state.user && newest.senderId !== state.user.id) {
-                        playChime();
-                        const preview = newest.type === 'text' ? newest.text : (newest.type === 'image' ? '📷 Fotoğraf gönderdi' : '🎤 Sesli mesaj');
-                        triggerNativeNotification(newest.senderName, preview, roomId);
-                    }
-                }
-            }, () => {});
-        }
-
-        // ----------------------------------------------------------------------
-        // YEREL + BROADCASTCHANNEL + MQTT ORTAK OLAY İŞLEYİCİSİ
-        // ----------------------------------------------------------------------
-        if (bc) {
-            bc.onmessage = (ev) => {
-                if (ev?.data) handleIncomingSyncEvent(ev.data.type, ev.data.payload, false);
-            };
-        }
-
-        function emitSyncEvent(roomId, type, payload) {
-            if (bc) {
-                try { bc.postMessage({ type, payload }); } catch (e) {}
-            }
-            publishMqttPacket(roomId, type, payload);
-        }
-
-        function handleIncomingSyncEvent(type, payload, fromRemoteNetwork = false) {
-            if (!payload) return;
-
-            if (type === 'MSG_ADD') {
-                const { roomCode, message } = payload;
-                let targetRoom = state.rooms.find(r => r.code.toUpperCase() === (roomCode || '').toUpperCase() || r.id === payload.roomId);
-                if (!targetRoom && roomCode) {
-                    targetRoom = {
-                        id: 'room_' + roomCode.toLowerCase(),
-                        name: `Oda (${roomCode})`,
-                        code: roomCode.toUpperCase(),
-                        icon: '💬',
-                        type: 'private',
-                        desc: `Davet Kodu: ${roomCode}`
-                    };
-                    state.rooms.push(targetRoom);
-                    safeSetStorage('asp_v2_rooms', state.rooms);
-                }
-                if (!targetRoom) return;
-
-                const rId = targetRoom.id;
-                if (!state.messages[rId]) state.messages[rId] = [];
-                if (!state.messages[rId].some(m => m.id === message.id)) {
-                    state.messages[rId].push(message);
-                    safeSetStorage('asp_v2_messages', state.messages);
-
-                    if (rId === state.activeRoomId) {
-                        renderMessages(true);
-                    } else {
-                        state.unreadCounts[rId] = (state.unreadCounts[rId] || 0) + 1;
-                    }
-                    renderRoomList();
-
-                    if (!state.user || message.senderId !== state.user.id) {
-                        playChime();
-                        if (fromRemoteNetwork) {
-                            const preview = message.type === 'text' ? message.text : (message.type === 'image' ? '📷 Fotoğraf gönderdi' : '🎤 Sesli mesaj');
-                            triggerNativeNotification(`${message.senderName} (${targetRoom.name})`, preview, rId);
-                        }
-                    }
-                }
-            } else if (type === 'MSG_DEL') {
-                const targetRoom = state.rooms.find(r => r.code.toUpperCase() === (payload.roomCode || '').toUpperCase() || r.id === payload.roomId);
-                if (!targetRoom) return;
-                const rId = targetRoom.id;
-                if (state.messages[rId]) {
-                    state.messages[rId] = state.messages[rId].filter(m => m.id !== payload.messageId);
-                    safeSetStorage('asp_v2_messages', state.messages);
-                    if (rId === state.activeRoomId) renderMessages(false);
-                    renderRoomList();
-                }
-            } else if (type === 'MSG_REACT') {
-                const targetRoom = state.rooms.find(r => r.code.toUpperCase() === (payload.roomCode || '').toUpperCase() || r.id === payload.roomId);
-                if (!targetRoom) return;
-                const rId = targetRoom.id;
-                const target = (state.messages[rId] || []).find(m => m.id === payload.messageId);
-                if (target) {
-                    target.reactions = payload.reactions;
-                    safeSetStorage('asp_v2_messages', state.messages);
-                    if (rId === state.activeRoomId) renderMessages(false);
-                }
-            } else if (type === 'ROOM_ADD') {
-                if (!state.rooms.some(r => r.code === payload.code)) {
-                    state.rooms.push(payload);
-                    safeSetStorage('asp_v2_rooms', state.rooms);
-                    renderRoomList();
-                    subscribeMqttActiveRoom();
-                }
-            } else if (type === 'PRESENCE') {
-                state.onlineUsers[payload.id] = payload;
-                renderOnlineUsers();
-                renderTypingIndicator();
-            }
-        }
-
-        function loadLocalData() {
-            const savedRooms = safeGetStorage('asp_v2_rooms', null);
-            if (Array.isArray(savedRooms) && savedRooms.length > 0) {
-                const merged = [...DEFAULT_ROOMS];
-                savedRooms.forEach(r => { if (!merged.some(x => x.code === r.code)) merged.push(r); });
-                state.rooms = merged;
-            }
-
-            const savedMsgs = safeGetStorage('asp_v2_messages', {});
-            if (savedMsgs && typeof savedMsgs === 'object') state.messages = savedMsgs;
-
-            if (!state.messages['genel-sohbet'] || state.messages['genel-sohbet'].length === 0) {
-                state.messages['genel-sohbet'] = [{
-                    id: 'sys_welcome_v26',
-                    senderId: 'system_bot',
-                    senderName: 'Anlık Sohbet Asistanı',
-                    senderEmoji: '🤖',
-                    senderColor: 'col-emerald',
-                    type: 'text',
-                    text: 'Anlık Sohbet Pro v2.6 çevrimiçi! 🎉\n• Aynı oda davet kodunu (örn: GENEL1) giren farklı telefonlarla anında mesajlaşabilirsiniz.\n• Üstteki ayarlar simgesinden "Bildirim Test Et" butonuna basarak anlık bildirimi doğrulayabilirsiniz.',
-                    timestamp: Date.now() - 15000,
-                    reactions: { '🚀': ['system_bot'] }
-                }];
-                safeSetStorage('asp_v2_messages', state.messages);
-            }
-        }
-
-        // ----------------------------------------------------------------------
-        // PROFİL, ODALAR, MESAJLAR VE MEDYA İŞLEMLERİ
-        // ----------------------------------------------------------------------
-        let draftEmoji = AVATAR_EMOJIS[0];
-        let draftColor = AVATAR_COLORS[0];
-
-        function buildProfilePickerUI() {
-            document.getElementById('avatar-emoji-grid').innerHTML = AVATAR_EMOJIS.map(em => `
-                <button type="button" onclick="pickDraftEmoji('${em}')"
-                    style="height: 40px; border-radius: 10px; border: 2px solid ${em === draftEmoji ? 'var(--accent)' : 'transparent'}; background: var(--bg-input); font-size: 20px; cursor: pointer;">
-                    ${em}
-                </button>
-            `).join('');
-
-            document.getElementById('avatar-color-row').innerHTML = AVATAR_COLORS.map(col => `
-                <button type="button" onclick="pickDraftColor('${col}')" class="${col}"
-                    style="width: 38px; height: 38px; border-radius: 50%; border: 3px solid ${col === draftColor ? '#fff' : 'transparent'}; cursor: pointer; box-shadow: var(--shadow-sm);">
-                </button>
-            `).join('');
-        }
-
-        window.pickDraftEmoji = (em) => {
-            draftEmoji = em;
-            document.getElementById('profile-preview-avatar').textContent = em;
-            buildProfilePickerUI();
-        };
-
-        window.pickDraftColor = (col) => {
-            draftColor = col;
-            document.getElementById('profile-preview-avatar').className = `avatar avatar-lg ${col}`;
-            buildProfilePickerUI();
-        };
-
-        window.randomizeProfile = () => {
-            const rndName = SAMPLE_NAMES[Math.floor(Math.random() * SAMPLE_NAMES.length)];
-            const rndEm = AVATAR_EMOJIS[Math.floor(Math.random() * AVATAR_EMOJIS.length)];
-            const rndCol = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
-            document.getElementById('profile-name-input').value = rndName;
-            pickDraftEmoji(rndEm);
-            pickDraftColor(rndCol);
-        };
-
-        window.openProfileModal = () => {
-            if (state.user) {
-                document.getElementById('profile-name-input').value = state.user.name;
-                pickDraftEmoji(state.user.emoji);
-                pickDraftColor(state.user.color);
-            }
-            document.getElementById('profile-modal').classList.remove('hidden');
-        };
-
-        document.getElementById('profile-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const name = document.getElementById('profile-name-input').value.trim();
-            if (!name) return;
-
-            const uid = state.user?.id || ('usr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
-            state.user = { id: uid, name, emoji: draftEmoji, color: draftColor };
-
-            safeSetStorage('asp_v2_user', state.user);
-            applyUserToHeader();
-            document.getElementById('profile-modal').classList.add('hidden');
-            broadcastPresence(null);
-            renderMessages(false);
-            showToast(`Hoş geldin, ${state.user.name}!`, 'success');
-        });
-
-        function applyUserToHeader() {
-            if (!state.user) return;
-            document.getElementById('header-username').textContent = state.user.name;
-            const av = document.getElementById('header-avatar');
-            av.textContent = state.user.emoji;
-            av.className = `avatar ${state.user.color}`;
-        }
-
-        function renderRoomList() {
-            const listEl = document.getElementById('rooms-list');
-            const q = (document.getElementById('room-search-input')?.value || '').trim().toLowerCase();
-            const filtered = state.rooms.filter(r => r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q));
-
-            listEl.innerHTML = filtered.map(room => {
-                const isActive = room.id === state.activeRoomId;
-                const msgs = state.messages[room.id] || [];
-                const last = msgs[msgs.length - 1];
-                const unread = state.unreadCounts[room.id] || 0;
-
-                let subtitle = room.desc || 'Henüz mesaj yok';
-                let timeLabel = '';
-                if (last) {
-                    timeLabel = formatTime(last.timestamp);
-                    if (last.type === 'image') subtitle = `📷 ${last.senderName}: Fotoğraf`;
-                    else if (last.type === 'audio') subtitle = `🎤 ${last.senderName}: Sesli mesaj`;
-                    else subtitle = `${last.senderName}: ${last.text}`;
-                }
-
-                return `
-                    <div class="room-item ${isActive ? 'active' : ''}" onclick="selectRoom('${room.id}', true)">
-                        <div class="room-icon-box">${escapeHTML(room.icon || '💬')}</div>
-                        <div style="flex: 1; min-width: 0;">
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="truncate" style="font-size: 14px; font-weight: 700;">
-                                    ${escapeHTML(room.name)} ${room.type === 'private' ? '🔒' : ''}
-                                </div>
-                                <span style="font-size: 11px; color: var(--text-secondary); flex-shrink: 0;">${timeLabel}</span>
-                            </div>
-                            <div class="flex items-center justify-between gap-2" style="margin-top: 3px;">
-                                <div class="truncate" style="font-size: 12.5px; color: var(--text-secondary);">${escapeHTML(subtitle)}</div>
-                                ${unread > 0
-                                    ? `<span class="unread-badge">${unread}</span>`
-                                    : `<span style="font-size: 10px; font-family: monospace; color: var(--text-secondary); opacity: 0.75;">${escapeHTML(room.code)}</span>`
-                                }
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        window.selectRoom = (roomId, openMobileChat = true) => {
-            const room = state.rooms.find(r => r.id === roomId);
-            if (!room) return;
-
-            state.activeRoomId = roomId;
-            state.unreadCounts[roomId] = 0;
-            cancelReply();
-
-            document.getElementById('active-room-name').textContent = room.name;
-            document.getElementById('active-room-icon').textContent = room.icon || '💬';
-            document.getElementById('active-room-subtitle').textContent = room.desc || 'Aktif sohbet kanalı';
-            document.getElementById('room-code-text').textContent = room.code;
-
-            const privTag = document.getElementById('active-room-private-tag');
-            if (room.type === 'private') privTag.classList.remove('hidden');
-            else privTag.classList.add('hidden');
-
-            renderRoomList();
-            renderMessages(true);
-            renderTypingIndicator();
-            subscribeMqttActiveRoom();
-            subscribeRoomMessages(roomId);
-
-            if (openMobileChat && window.innerWidth < 768) {
-                document.getElementById('sidebar-panel').classList.add('mobile-hidden');
-                document.getElementById('chat-panel').classList.remove('mobile-hidden');
-            }
-        };
-
-        window.showMobileSidebar = () => {
-            document.getElementById('chat-panel').classList.add('mobile-hidden');
-            document.getElementById('sidebar-panel').classList.remove('mobile-hidden');
-        };
-
-        function handleResponsiveLayout() {
-            const backBtn = document.getElementById('mobile-back-btn');
-            if (window.innerWidth < 768) {
-                backBtn.style.display = 'inline-flex';
-            } else {
-                backBtn.style.display = 'none';
-                document.getElementById('sidebar-panel').classList.remove('mobile-hidden');
-                document.getElementById('chat-panel').classList.remove('mobile-hidden');
-            }
-        }
-
-        window.openRoomModal = () => document.getElementById('room-modal').classList.remove('hidden');
-        window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
-
-        window.switchRoomModalTab = (tab) => {
-            const cForm = document.getElementById('create-room-form');
-            const jForm = document.getElementById('join-room-form');
-            const cBtn = document.getElementById('tab-btn-create');
-            const jBtn = document.getElementById('tab-btn-join');
-            if (tab === 'create') {
-                cForm.classList.remove('hidden'); jForm.classList.add('hidden');
-                cBtn.classList.add('active'); jBtn.classList.remove('active');
-            } else {
-                cForm.classList.add('hidden'); jForm.classList.remove('hidden');
-                jBtn.classList.add('active'); cBtn.classList.remove('active');
-            }
-        };
-
-        window.updatePrivacyCards = () => {
-            const val = document.querySelector('input[name="roomPrivacy"]:checked').value;
-            const pubCard = document.getElementById('priv-card-public');
-            const privCard = document.getElementById('priv-card-private');
-            if (val === 'public') {
-                pubCard.style.borderColor = 'var(--accent)'; pubCard.style.background = 'var(--accent-soft)';
-                privCard.style.borderColor = 'var(--border-color)'; privCard.style.background = 'transparent';
-            } else {
-                privCard.style.borderColor = 'var(--accent)'; privCard.style.background = 'var(--accent-soft)';
-                pubCard.style.borderColor = 'var(--border-color)'; pubCard.style.background = 'transparent';
-            }
-        };
-
-        document.getElementById('create-room-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const name = document.getElementById('create-room-name').value.trim();
-            const type = document.querySelector('input[name="roomPrivacy"]:checked').value;
-            if (!name) return;
-
-            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-            const newRoom = {
-                id: 'room_' + code.toLowerCase(),
-                name,
-                code,
-                icon: type === 'private' ? '🔐' : '💬',
-                type,
-                desc: `Davet Kodu: ${code}`
-            };
-
-            state.rooms.push(newRoom);
-            safeSetStorage('asp_v2_rooms', state.rooms);
-            subscribeMqttActiveRoom();
-            emitSyncEvent(newRoom.id, 'ROOM_ADD', newRoom);
-
-            if (state.cloudConnected && state.db && state.auth?.currentUser) {
-                try { await setDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'rooms', newRoom.id), newRoom); } catch (err) {}
-            }
-
-            document.getElementById('create-room-name').value = '';
-            closeModal('room-modal');
-            selectRoom(newRoom.id, true);
-            showToast(`"${name}" oluşturuldu! Davet Kodu: ${code}`, 'success');
-        });
-
-        document.getElementById('join-room-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const code = document.getElementById('join-room-code').value.trim().toUpperCase();
-            if (code.length < 4) return;
-
-            let room = state.rooms.find(r => r.code.toUpperCase() === code);
-            if (!room) {
-                room = {
-                    id: 'room_' + code.toLowerCase(),
-                    name: `Özel Oda (${code})`,
-                    code,
-                    icon: '🔑',
-                    type: 'private',
-                    desc: `Davet Kodu: ${code}`
-                };
-                state.rooms.push(room);
-                safeSetStorage('asp_v2_rooms', state.rooms);
-                subscribeMqttActiveRoom();
-                emitSyncEvent(room.id, 'ROOM_ADD', room);
-            }
-
-            document.getElementById('join-room-code').value = '';
-            closeModal('room-modal');
-            selectRoom(room.id, true);
-            showToast(`${code} kodlu odaya bağlanıldı!`, 'success');
-        });
-
-        window.copyInviteCode = async () => {
-            const room = state.rooms.find(r => r.id === state.activeRoomId);
-            if (!room) return;
-            try {
-                if (navigator.clipboard) await navigator.clipboard.writeText(room.code);
-            } catch (e) {
-                const tmp = document.createElement('input');
-                tmp.value = room.code;
-                document.body.appendChild(tmp);
-                tmp.select();
-                document.execCommand('copy');
-                document.body.removeChild(tmp);
-            }
-            showToast(`Davet kodu kopyalandı: ${room.code}`, 'success');
-        };
-
-        function buildEmojiPickerUI() {
-            document.getElementById('emoji-grid').innerHTML = QUICK_EMOJIS.map(em => `
-                <button type="button" class="emoji-btn" onclick="appendEmojiToInput('${em}')">${em}</button>
-            `).join('');
-        }
-
-        window.toggleEmojiPopover = () => document.getElementById('emoji-popover').classList.toggle('hidden');
-
-        window.appendEmojiToInput = (em) => {
-            const ta = document.getElementById('message-input');
-            ta.value += em;
-            ta.focus();
-            onComposerInput();
-        };
-
-        let typingClearTimer = null;
-        window.onComposerInput = () => {
-            const ta = document.getElementById('message-input');
-            ta.style.height = 'auto';
-            ta.style.height = Math.min(ta.scrollHeight, 110) + 'px';
-            updatePrimaryActionButton();
-
-            broadcastPresence(getRoomCode(state.activeRoomId));
-            clearTimeout(typingClearTimer);
-            typingClearTimer = setTimeout(() => broadcastPresence(null), 2800);
-        };
-
-        window.onComposerKeydown = (e) => {
-            if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) {
-                e.preventDefault();
-                sendCurrentMessage();
-            }
-        };
-
-        function updatePrimaryActionButton() {
-            const ta = document.getElementById('message-input');
-            const hasContent = ta.value.trim().length > 0 || Boolean(state.draftImage);
-            const micIcon = document.getElementById('icon-mic');
-            const sendIcon = document.getElementById('icon-send');
-            if (hasContent || isRecording) {
-                micIcon.classList.add('hidden'); sendIcon.classList.remove('hidden');
-            } else {
-                micIcon.classList.remove('hidden'); sendIcon.classList.add('hidden');
-            }
-        }
-
-        window.onPrimaryActionClick = () => {
-            if (isRecording) { finishAndSendVoiceRecord(); return; }
-            const ta = document.getElementById('message-input');
-            if (ta.value.trim().length > 0 || state.draftImage) sendCurrentMessage();
-            else beginVoiceRecord();
-        };
-
-        async function sendCurrentMessage() {
-            if (!state.user) { openProfileModal(); return; }
-            const ta = document.getElementById('message-input');
-            const text = ta.value.trim();
-            const image = state.draftImage;
-            if (!text && !image) return;
-
-            ta.value = '';
-            ta.style.height = 'auto';
-            cancelImageDraft();
-            document.getElementById('emoji-popover').classList.add('hidden');
-            updatePrimaryActionButton();
-            broadcastPresence(null);
-
-            await publishMessage({ type: image ? 'image' : 'text', text, imageData: image || null });
-        }
-
-        async function publishMessage(payload, customSender = null) {
-            const roomId = state.activeRoomId;
-            const roomCode = getRoomCode(roomId);
-            const sender = customSender || state.user;
-            if (!sender) return;
-
-            const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-            const msgObj = {
-                id: msgId,
-                senderId: sender.id,
-                senderName: sender.name,
-                senderEmoji: sender.emoji,
-                senderColor: sender.color,
-                timestamp: Date.now(),
-                reactions: {},
-                replyTo: !customSender && state.replyingTo ? { ...state.replyingTo } : null,
-                ...payload
-            };
-
-            if (!customSender) cancelReply();
-
-            if (!state.messages[roomId]) state.messages[roomId] = [];
-            state.messages[roomId].push(msgObj);
-            safeSetStorage('asp_v2_messages', state.messages);
-
-            renderMessages(true);
-            renderRoomList();
-            emitSyncEvent(roomId, 'MSG_ADD', { roomId, roomCode, message: msgObj });
-
-            if (state.cloudConnected && state.db && state.auth?.currentUser) {
-                try {
-                    const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', `messages_${roomId}`, msgId);
-                    await setDoc(ref, { ...msgObj, serverCreatedAt: serverTimestamp() });
-                } catch (e) {}
-            }
-        }
-
-        window.startReply = (msgId) => {
-            const msg = (state.messages[state.activeRoomId] || []).find(m => m.id === msgId);
-            if (!msg) return;
-            let summary = msg.text || '';
-            if (msg.type === 'image') summary = '📷 Fotoğraf';
-            if (msg.type === 'audio') summary = '🎤 Sesli mesaj';
-
-            state.replyingTo = { id: msg.id, senderName: msg.senderName, summary };
-            document.getElementById('reply-bar-user').textContent = msg.senderName;
-            document.getElementById('reply-bar-text').textContent = summary;
-            document.getElementById('reply-bar').classList.remove('hidden');
-            document.getElementById('message-input').focus();
-        };
-
-        window.cancelReply = () => {
-            state.replyingTo = null;
-            document.getElementById('reply-bar').classList.add('hidden');
-        };
-
-        window.scrollToMessage = (msgId) => {
-            const el = document.getElementById('msg-node-' + msgId);
-            if (!el) return;
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('msg-highlight');
-            setTimeout(() => el.classList.remove('msg-highlight'), 1400);
-        };
-
-        window.toggleMsgReaction = async (msgId, emoji) => {
-            if (!state.user) return;
-            const roomId = state.activeRoomId;
-            const msg = (state.messages[roomId] || []).find(m => m.id === msgId);
-            if (!msg) return;
-
-            if (!msg.reactions) msg.reactions = {};
-            if (!msg.reactions[emoji]) msg.reactions[emoji] = [];
-
-            const pos = msg.reactions[emoji].indexOf(state.user.id);
-            if (pos > -1) {
-                msg.reactions[emoji].splice(pos, 1);
-                if (msg.reactions[emoji].length === 0) delete msg.reactions[emoji];
-            } else {
-                msg.reactions[emoji].push(state.user.id);
-            }
-
-            safeSetStorage('asp_v2_messages', state.messages);
-            renderMessages(false);
-            emitSyncEvent(roomId, 'MSG_REACT', { roomId, roomCode: getRoomCode(roomId), messageId: msgId, reactions: msg.reactions });
-
-            if (state.cloudConnected && state.db && state.auth?.currentUser) {
-                try {
-                    const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', `messages_${roomId}`, msgId);
-                    await updateDoc(ref, { reactions: msg.reactions });
-                } catch (e) {}
-            }
-        };
-
-        window.removeOwnMessage = async (msgId) => {
-            const roomId = state.activeRoomId;
-            if (!state.messages[roomId]) return;
-
-            state.messages[roomId] = state.messages[roomId].filter(m => m.id !== msgId);
-            safeSetStorage('asp_v2_messages', state.messages);
-            renderMessages(false);
-            renderRoomList();
-            emitSyncEvent(roomId, 'MSG_DEL', { roomId, roomCode: getRoomCode(roomId), messageId: msgId });
-
-            if (state.cloudConnected && state.db && state.auth?.currentUser) {
-                try {
-                    const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', `messages_${roomId}`, msgId);
-                    await deleteDoc(ref);
-                } catch (e) {}
-            }
-            showToast('Mesaj silindi', 'info');
-        };
-
-        window.handleImageFileSelect = (ev) => {
-            const file = ev.target.files && ev.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const MAX_DIM = 720;
-                    const scale = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
-                    canvas.width = Math.round(img.width * scale);
-                    canvas.height = Math.round(img.height * scale);
-                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                    const compressed = canvas.toDataURL('image/jpeg', 0.68);
-
-                    state.draftImage = compressed;
-                    document.getElementById('image-draft-thumb').src = compressed;
-                    document.getElementById('image-draft-bar').classList.remove('hidden');
-                    updatePrimaryActionButton();
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-            ev.target.value = '';
-        };
-
-        window.cancelImageDraft = () => {
-            state.draftImage = null;
-            document.getElementById('image-draft-bar').classList.add('hidden');
-            updatePrimaryActionButton();
-        };
-
-        window.openLightbox = (src) => {
-            document.getElementById('lightbox-img').src = src;
-            document.getElementById('lightbox-modal').classList.remove('hidden');
-        };
-
-        let mediaRecorder = null;
-        let recordedChunks = [];
-        let isRecording = false;
-        let recTimerId = null;
-        let recElapsedSec = 0;
-
-        async function beginVoiceRecord() {
-            if (!navigator.mediaDevices?.getUserMedia) {
-                showToast('Cihazınız ses kaydını desteklemiyor.', 'error');
-                return;
-            }
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                mediaRecorder = new MediaRecorder(stream);
-                recordedChunks = [];
-                mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
-                mediaRecorder.onstop = () => {
-                    stream.getTracks().forEach(t => t.stop());
-                    if (isRecording && recordedChunks.length > 0) {
-                        const blob = new Blob(recordedChunks, { type: 'audio/webm' });
-                        const reader = new FileReader();
-                        reader.onloadend = async () => {
-                            await publishMessage({ type: 'audio', audioData: reader.result, duration: formatDuration(recElapsedSec) });
-                        };
-                        reader.readAsDataURL(blob);
-                    }
-                    resetVoiceRecordUI();
-                };
-
-                mediaRecorder.start();
-                isRecording = true;
-                recElapsedSec = 0;
-
-                document.getElementById('textarea-wrap').classList.add('hidden');
-                document.getElementById('recording-box').classList.remove('hidden');
-                document.getElementById('send-main-btn').classList.add('recording');
-                updatePrimaryActionButton();
-
-                recTimerId = setInterval(() => {
-                    recElapsedSec++;
-                    document.getElementById('record-timer').textContent = formatDuration(recElapsedSec);
-                    if (recElapsedSec >= 45) finishAndSendVoiceRecord();
-                }, 1000);
-            } catch (err) {
-                showToast('Mikrofon izni gerekli. Ayarlardan izinleri onaylayın.', 'error');
-            }
-        }
-
-        function finishAndSendVoiceRecord() {
-            if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-        }
-
-        window.cancelVoiceRecord = () => {
-            isRecording = false;
-            recordedChunks = [];
-            if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-            resetVoiceRecordUI();
-        };
-
-        function resetVoiceRecordUI() {
-            isRecording = false;
-            clearInterval(recTimerId);
-            document.getElementById('record-timer').textContent = '00:00';
-            document.getElementById('textarea-wrap').classList.remove('hidden');
-            document.getElementById('recording-box').classList.add('hidden');
-            document.getElementById('send-main-btn').classList.remove('recording');
-            updatePrimaryActionButton();
-        }
-
-        let activeAudioEl = null;
-        let activeAudioMsgId = null;
-
-        window.toggleCustomAudio = (msgId, dataUrl) => {
-            if (activeAudioEl && activeAudioMsgId === msgId) {
-                if (activeAudioEl.paused) activeAudioEl.play();
-                else activeAudioEl.pause();
-                return;
-            }
-            if (activeAudioEl) {
-                activeAudioEl.pause();
-                updateAudioPlayerUI(activeAudioMsgId, false, 0);
-            }
-            const audio = new Audio(dataUrl);
-            activeAudioEl = audio;
-            activeAudioMsgId = msgId;
-
-            audio.addEventListener('play', () => updateAudioPlayerUI(msgId, true, null));
-            audio.addEventListener('pause', () => updateAudioPlayerUI(msgId, false, null));
-            audio.addEventListener('timeupdate', () => {
-                if (audio.duration) updateAudioPlayerUI(msgId, !audio.paused, (audio.currentTime / audio.duration) * 100);
-            });
-            audio.addEventListener('ended', () => {
-                updateAudioPlayerUI(msgId, false, 0);
-                activeAudioEl = null;
-                activeAudioMsgId = null;
-            });
-            audio.play().catch(() => showToast('Ses dosyası oynatılamadı', 'error'));
-        };
-
-        function updateAudioPlayerUI(msgId, isPlaying, pct) {
-            const btn = document.getElementById('ap-btn-' + msgId);
-            const bar = document.getElementById('ap-bar-' + msgId);
-            if (btn) {
-                btn.innerHTML = isPlaying
-                    ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
-                    : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-            }
-            if (bar && pct !== null) bar.style.width = pct + '%';
-        }
-
-        window.toggleChatSearch = () => {
-            state.isChatSearchOpen = !state.isChatSearchOpen;
-            const bar = document.getElementById('chat-search-bar');
-            const inp = document.getElementById('chat-search-input');
-            if (state.isChatSearchOpen) { bar.classList.remove('hidden'); inp.focus(); }
-            else { bar.classList.add('hidden'); inp.value = ''; renderMessages(false); }
-        };
-
-        function renderMessages(scrollToBottom = true) {
-            const feed = document.getElementById('messages-feed');
-            const allMsgs = state.messages[state.activeRoomId] || [];
-            const filterText = state.isChatSearchOpen ? (document.getElementById('chat-search-input')?.value || '').trim().toLowerCase() : '';
-
-            const visibleMsgs = filterText
-                ? allMsgs.filter(m => (m.text || '').toLowerCase().includes(filterText) || (m.senderName || '').toLowerCase().includes(filterText))
-                : allMsgs;
-
-            if (visibleMsgs.length === 0) {
-                feed.innerHTML = `
-                    <div style="margin: auto; text-align: center; padding: 24px; color: var(--text-secondary);">
-                        <div style="font-size: 36px; margin-bottom: 8px;">💬</div>
-                        <div style="font-size: 14px; font-weight: 600;">${filterText ? 'Aramayla eşleşen mesaj bulunamadı' : 'Bu odada henüz mesaj yok'}</div>
-                        <div style="font-size: 12px; margin-top: 4px;">İlk mesajı yazarak sohbeti başlatın!</div>
-                    </div>
-                `;
-                return;
-            }
-
-            feed.innerHTML = visibleMsgs.map(msg => {
-                const isMe = state.user && msg.senderId === state.user.id;
-                const timeStr = formatTime(msg.timestamp);
-
-                const quoteHTML = msg.replyTo ? `
-                    <div class="msg-quote" onclick="scrollToMessage('${escapeHTML(msg.replyTo.id)}')">
-                        <div style="font-weight: 700;">${escapeHTML(msg.replyTo.senderName)}</div>
-                        <div class="truncate" style="opacity: 0.85;">${escapeHTML(msg.replyTo.summary)}</div>
-                    </div>
-                ` : '';
-
-                let mediaHTML = '';
-                if (msg.type === 'image' && msg.imageData) {
-                    mediaHTML = `<img class="msg-img" src="${msg.imageData}" alt="Fotoğraf" onclick="openLightbox('${msg.imageData}')">`;
-                } else if (msg.type === 'audio' && msg.audioData) {
-                    mediaHTML = `
-                        <div class="audio-player">
-                            <button type="button" id="ap-btn-${msg.id}" class="audio-play-btn" onclick="toggleCustomAudio('${msg.id}', '${msg.audioData}')">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                            </button>
-                            <div class="audio-track"><div id="ap-bar-${msg.id}" class="audio-progress"></div></div>
-                            <span style="font-size: 11px; font-family: monospace;">${escapeHTML(msg.duration || '00:05')}</span>
-                        </div>
-                    `;
-                }
-
-                const textHTML = msg.text ? `<div class="msg-text">${escapeHTML(msg.text)}</div>` : '';
-                const reactObj = msg.reactions || {};
-                const reactKeys = Object.keys(reactObj);
-                const reactionsHTML = reactKeys.length > 0 ? `
-                    <div class="reactions-row">
-                        ${reactKeys.map(em => {
-                            const list = reactObj[em] || [];
-                            const mine = state.user && list.includes(state.user.id);
-                            return `<button type="button" class="reaction-pill ${mine ? 'reacted' : ''}" onclick="toggleMsgReaction('${msg.id}', '${em}')">${em} ${list.length}</button>`;
-                        }).join('')}
-                    </div>
-                ` : '';
-
-                return `
-                    <div id="msg-node-${msg.id}" class="msg-row ${isMe ? 'me' : 'other'}" ontouchstart="handleMsgTouchStart(event)" ontouchend="handleMsgTouchEnd(event, '${msg.id}')">
-                        <div class="msg-bubble-wrap">
-                            ${!isMe ? `<div class="avatar avatar-sm ${escapeHTML(msg.senderColor || 'col-blue')}">${escapeHTML(msg.senderEmoji || '👤')}</div>` : ''}
-                            <div class="msg-bubble">
-                                ${!isMe ? `<div class="msg-sender">${escapeHTML(msg.senderName)}</div>` : ''}
-                                ${quoteHTML}
-                                ${mediaHTML}
-                                ${textHTML}
-                                ${reactionsHTML}
-                                <div class="msg-meta">
-                                    <span>${timeStr}</span>
-                                    ${isMe ? '<span title="İletildi">✓✓</span>' : ''}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="msg-actions" style="${isMe ? 'margin-right: 4px;' : 'margin-left: 40px;'}">
-                            ${REACTION_LIST.map(em => `<button type="button" class="act-btn" onclick="toggleMsgReaction('${msg.id}', '${em}')">${em}</button>`).join('')}
-                            <button type="button" class="act-btn" title="Yanıtla" onclick="startReply('${msg.id}')">↩️</button>
-                            ${isMe ? `<button type="button" class="act-btn del" title="Sil" onclick="removeOwnMessage('${msg.id}')">🗑️</button>` : ''}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            if (scrollToBottom) feed.scrollTop = feed.scrollHeight;
-        }
-
-        // Mobil sağa kaydırarak alıntılama
-        let touchX0 = 0;
-        window.handleMsgTouchStart = (e) => { touchX0 = e.touches[0].clientX; };
-        window.handleMsgTouchEnd = (e, msgId) => {
-            if (e.changedTouches[0].clientX - touchX0 > 65) startReply(msgId);
-        };
-
-        async function broadcastPresence(typingRoomCode = null) {
-            if (!state.user) return;
-            const info = {
-                id: state.user.id,
-                name: state.user.name,
-                emoji: state.user.emoji,
-                color: state.user.color,
-                clientTime: Date.now(),
-                typingIn: typingRoomCode
-            };
-            state.onlineUsers[state.user.id] = info;
-            renderOnlineUsers();
-            emitSyncEvent(state.activeRoomId, 'PRESENCE', info);
-
-            if (state.cloudConnected && state.db && state.auth?.currentUser) {
-                try {
-                    const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'presence', state.user.id);
-                    await setDoc(ref, info);
-                } catch (e) {}
-            }
-        }
-
-        function pruneStaleUsers() {
-            const now = Date.now();
-            let dirty = false;
-            Object.keys(state.onlineUsers).forEach(uid => {
-                if (state.user && uid === state.user.id) return;
-                if (now - (state.onlineUsers[uid].clientTime || 0) > 20000) {
-                    delete state.onlineUsers[uid];
-                    dirty = true;
-                }
-            });
-            if (dirty) { renderOnlineUsers(); renderTypingIndicator(); }
-        }
-
-        function renderOnlineUsers() {
-            const row = document.getElementById('online-users-row');
-            const users = Object.values(state.onlineUsers);
-            document.getElementById('online-count').textContent = users.length;
-
-            row.innerHTML = users.map(u => `
-                <div class="user-pill">
-                    <span class="avatar avatar-sm ${escapeHTML(u.color || 'col-emerald')}" style="width: 22px; height: 22px; font-size: 12px;">${escapeHTML(u.emoji || '😎')}</span>
-                    <span class="truncate" style="max-width: 95px;">${escapeHTML(u.name)}</span>
-                    <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent);"></span>
-                </div>
-            `).join('');
-        }
-
-        function renderTypingIndicator() {
-            const bar = document.getElementById('typing-pill-bar');
-            const txt = document.getElementById('typing-pill-text');
-            const activeCode = getRoomCode(state.activeRoomId);
-            const typers = Object.values(state.onlineUsers).filter(u =>
-                (u.typingIn === activeCode || u.typingIn === state.activeRoomId) && (!state.user || u.id !== state.user.id)
-            );
-
-            if (typers.length > 0) {
-                txt.textContent = `${typers.map(u => u.name).join(', ')} yazıyor...`;
-                bar.classList.remove('hidden');
-            } else {
-                bar.classList.add('hidden');
-            }
-        }
-
-        let simInProgress = false;
-        window.simulateIncomingPartner = () => {
-            if (simInProgress) return;
-            simInProgress = true;
-            closeModal('settings-modal');
-
-            const partner = {
-                id: 'sim_partner_zeynep',
-                name: 'Zeynep (Canlı Test)',
-                emoji: '👩‍💻',
-                color: 'col-purple',
-                clientTime: Date.now() + 10000,
-                typingIn: getRoomCode(state.activeRoomId)
-            };
-
-            state.onlineUsers[partner.id] = partner;
-            renderOnlineUsers();
-            renderTypingIndicator();
-            showToast('Karşı taraf yazıyor...', 'info');
-
-            setTimeout(async () => {
-                partner.typingIn = null;
-                state.onlineUsers[partner.id] = partner;
-                renderTypingIndicator();
-
-                const replies = [
-                    'Selam! Canlı sunucu bağlantısı aktif ve mesajlar anında ulaşıyor. ⚡',
-                    'Aynı oda kodunu (örneğin GENEL1) başka bir telefondan girerek hemen konuşabilirsin. 📱',
-                    'Fotoğraf, sesli mesaj ve bildirim sistemi hazır. ✅'
-                ];
-                const pick = replies[Math.floor(Math.random() * replies.length)];
-                await publishMessage({ type: 'text', text: pick }, partner);
-                playChime();
-                triggerNativeNotification(partner.name, pick, state.activeRoomId);
-                simInProgress = false;
-            }, 1300);
-        };
-
-        window.openSettingsModal = () => document.getElementById('settings-modal').classList.remove('hidden');
-
-        window.saveCustomFirebaseConfig = async () => {
-            const raw = document.getElementById('custom-firebase-input').value.trim();
-            if (!raw) { showToast('Geçerli bir JSON girin.', 'error'); return; }
-            try {
-                const parsed = JSON.parse(raw);
-                if (!parsed.apiKey || !parsed.projectId) throw new Error();
-                localStorage.setItem('asp_v2_custom_firebase', JSON.stringify(parsed));
-                showToast('Bulut yapılandırması kaydedildi...', 'success');
-                await initFirebaseEngine();
-            } catch (e) {
-                showToast('Geçersiz JSON! apiKey ve projectId alanlarını kontrol edin.', 'error');
-            }
-        };
-
-        window.clearCustomFirebaseConfig = () => {
-            localStorage.removeItem('asp_v2_custom_firebase');
-            document.getElementById('custom-firebase-input').value = '';
-            state.cloudConnected = false;
-            setConnectionStatus(state.mqttConnected ? 'Çevrimiçi Canlı Ağ' : 'Çevrimdışı', state.mqttConnected);
-            showToast('Özel bulut ayarları sıfırlandı.', 'info');
-        };
-
-        window.clearLocalChatCache = () => {
-            state.messages[state.activeRoomId] = [];
-            safeSetStorage('asp_v2_messages', state.messages);
-            renderMessages(false);
-            renderRoomList();
-            closeModal('settings-modal');
-            showToast('Aktif odanın mesajları temizlendi.', 'info');
-        };
-
-        window.toggleMute = () => {
-            state.isMuted = !state.isMuted;
-            document.getElementById('icon-vol-on').classList.toggle('hidden', state.isMuted);
-            document.getElementById('icon-vol-off').classList.toggle('hidden', !state.isMuted);
-            showToast(state.isMuted ? 'Bildirim sesleri kapatıldı' : 'Bildirim sesleri açıldı', 'info');
-        };
-
-        window.toggleTheme = () => {
-            const isDark = document.documentElement.classList.toggle('dark');
-            document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
-            document.getElementById('icon-moon').classList.toggle('hidden', isDark);
-        };
-
-        function showToast(msg, variant = 'info') {
-            const stack = document.getElementById('toast-stack');
-            const el = document.createElement('div');
-            el.className = `toast-item ${variant}`;
-            el.textContent = msg;
-            stack.appendChild(el);
-            setTimeout(() => {
-                el.style.opacity = '0';
-                el.style.transition = 'opacity 0.25s';
-                setTimeout(() => el.remove(), 260);
-            }, 2800);
-        }
-
-        function formatTime(ts) {
-            if (!ts) return '';
-            return new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-        }
-
-        function formatDuration(sec) {
-            return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-        }
-
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootstrapApp);
-        else bootstrapApp();
-    </script>
-
-<script>
-(function(){
-  if (window.__kurt27NativeBridgeInstalled) return;
-  window.__kurt27NativeBridgeInstalled = true;
-  function isNativeAndroid() {
-    return !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform === 'android'));
-  }
-  async function blobOrUrlToBase64(url) {
-    if (url.startsWith('data:')) {
-      const idx = url.indexOf(',');
-      return idx !== -1 ? url.slice(idx + 1) : '';
-    }
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const r = String(reader.result || '');
-        const comma = r.indexOf(',');
-        resolve(comma !== -1 ? r.slice(comma + 1) : r);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  }
-  async function saveAndShareNative(url, filename) {
-    const plugins = window.Capacitor && window.Capacitor.Plugins ? window.Capacitor.Plugins : {};
-    const Filesystem = plugins.Filesystem;
-    const Share = plugins.Share;
-    if (!Filesystem) return false;
-    try {
-      const safeName = (filename || ('cikti_' + Date.now() + '.pdf')).replace(/[^a-zA-Z0-9._-]/g, '_');
-      const base64Data = await blobOrUrlToBase64(url);
-      const writeRes = await Filesystem.writeFile({
-        path: safeName,
-        data: base64Data,
-        directory: 'CACHE'
-      });
-      if (Share && Share.share) {
-        await Share.share({
-          title: safeName,
-          text: safeName,
-          url: writeRes.uri,
-          dialogTitle: 'Dosyayı Kaydet veya Paylaş'
-        });
-      }
-      return true;
-    } catch (err) {
-      console.error('Kurt27 Native Dosya Köprüsü Hatası:', err);
-      return false;
-    }
-  }
-  document.addEventListener('click', function(e) {
-    if (!isNativeAndroid()) return;
-    const a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
-    if (!a) return;
-    const href = a.getAttribute('href') || a.href || '';
-    if (href.startsWith('blob:') || href.startsWith('data:')) {
-      e.preventDefault();
-      e.stopPropagation();
-      saveAndShareNative(href, a.getAttribute('download') || 'dosya');
-    }
-  }, true);
-  const origAnchorClick = HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click = function() {
-    if (isNativeAndroid() && (this.hasAttribute('download') || (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:'))))) {
-      const href = this.href || this.getAttribute('href') || '';
-      if (href.startsWith('blob:') || href.startsWith('data:')) {
-        saveAndShareNative(href, this.getAttribute('download') || 'kurt27_cikti');
-        return;
-      }
-    }
-    return origAnchorClick.apply(this, arguments);
-  };
-  const origWinOpen = window.open;
-  window.open = function(url) {
-    if (isNativeAndroid() && typeof url === 'string' && (url.startsWith('blob:') || url.startsWith('data:'))) {
-      saveAndShareNative(url, 'kurt27_belge.pdf');
-      return null;
-    }
-    return origWinOpen.apply(this, arguments);
-  };
-})();
-</script>
-</body>
-</html>
