@@ -1,4 +1,4 @@
-name: Build Android Debug APK
+name: Build Android APK
 
 on:
   push:
@@ -13,509 +13,57 @@ jobs:
       - name: Depoyu İndir
         uses: actions/checkout@v4
 
-      - name: Node.js 20 Kurulumu
+      - name: Node.js Kur
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Java 17 Kurulumu
+      - name: Java 17 Kur
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Paket Yapılandırması ve Capacitor Eklentilerini Kur
-        run: |
-          if [ ! -f "package.json" ]; then
-            cat << 'EOF' > package.json
-          {
-            "name": "anlik-sohbet-pro",
-            "version": "2.6.0",
-            "private": true,
-            "dependencies": {
-              "@capacitor/core": "^6.0.0",
-              "@capacitor/android": "^6.0.0",
-              "@capacitor/local-notifications": "^6.0.0"
-            },
-            "devDependencies": {
-              "@capacitor/cli": "^6.0.0"
-            }
-          }
-          EOF
-          fi
-
-          if [ ! -f "capacitor.config.json" ]; then
-            cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.fikret.anliksohbet",
-            "appName": "Anlık Sohbet Pro",
-            "webDir": "www",
-            "server": {
-              "androidScheme": "https",
-              "cleartext": true
-            }
-          }
-          EOF
-          fi
-
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/local-notifications
-
-      - name: Web Dosyasını Hazırla
+      - name: Web Dosyalarını Hazırla ve Bağımlılıkları Kur
         run: |
           mkdir -p www
           if [ -f "index.html" ]; then
             cp index.html www/index.html
-          elif [ -f "anlik_sohbet_pro.html" ]; then
-            cp anlik_sohbet_pro.html www/index.html
+          else
+            FOUND_HTML=$(find . -maxdepth 3 -name "index.html" -not -path "./www/*" | head -n 1)
+            if [ -n "$FOUND_HTML" ]; then
+              cp "$FOUND_HTML" www/index.html
+            else
+              echo "HATA: index.html bulunamadı!"
+              exit 1
+            fi
           fi
 
-      - name: Android Platformunu Oluştur ve Senkronize Et
+          if [ ! -f "package.json" ]; then
+            npm init -y
+          fi
+
+          # Tüm Capacitor paketlerini v6 olarak sabitle (ERESOLVE hatasını önler)
+          npm install @capacitor/core@^6.1.2 @capacitor/cli@^6.1.2 @capacitor/android@^6.1.2 @capacitor/local-notifications@^6.1.1 @capacitor/filesystem@^6.0.1 @capacitor/share@^6.0.2 --legacy-peer-deps
+
+      - name: Capacitor Android Projesini Yapılandır
         run: |
-          rm -rf android
-          npx cap add android
+          if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
+            npx cap init "Anlik Sohbet Pro" "com.kurt27.anliksohbet" --web-dir www
+          fi
+
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
           npx cap sync android
 
-      - name: AndroidManifest İzinleri ve Arka Plan Servisini Ekle
+      - name: Android İzinlerini Ekle
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" \/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" \/>\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" \/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.VIBRATE" \/>\n    <uses-permission android:name="android.permission.WAKE_LOCK" \/>\n    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" \/>/' "$MANIFEST"
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
-          sed -i 's/<\/application>/    <service android:name=".ChatKeepAliveService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync" \/>\n    <receiver android:name=".BootReceiver" android:enabled="true" android:exported="true">\n        <intent-filter>\n            <action android:name="android.intent.action.BOOT_COMPLETED" \/>\n        <\/intent-filter>\n    <\/receiver>\n    <\/application>/' "$MANIFEST"
-
-      - name: Yerel Arka Plan MQTT Dinleyici ve İzin Yöneticisini Yaz
-        run: |
-          PKG_DIR="android/app/src/main/java/com/fikret/anliksohbet"
-          mkdir -p "$PKG_DIR"
-
-          cat << 'EOF' > "$PKG_DIR/BootReceiver.java"
-          package com.fikret.anliksohbet;
-
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.os.Build;
-
-          public class BootReceiver extends BroadcastReceiver {
-              @Override
-              public void onReceive(Context context, Intent intent) {
-                  if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
-                      Intent sIntent = new Intent(context, ChatKeepAliveService.class);
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                          context.startForegroundService(sIntent);
-                      } else {
-                          context.startService(sIntent);
-                      }
-                  }
-              }
-          }
-          EOF
-
-          cat << 'EOF' > "$PKG_DIR/ChatKeepAliveService.java"
-          package com.fikret.anliksohbet;
-
-          import android.app.Notification;
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.PendingIntent;
-          import android.app.Service;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.media.AudioAttributes;
-          import android.media.RingtoneManager;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.IBinder;
-          import android.os.PowerManager;
-          import androidx.core.app.NotificationCompat;
-          import java.io.ByteArrayOutputStream;
-          import java.io.InputStream;
-          import java.io.OutputStream;
-          import java.net.Socket;
-          import java.nio.charset.StandardCharsets;
-          import java.util.HashSet;
-          import java.util.Set;
-          import java.util.UUID;
-          import java.util.regex.Matcher;
-          import java.util.regex.Pattern;
-
-          public class ChatKeepAliveService extends Service {
-              private static final String SERVICE_CHANNEL_ID = "anlik_sohbet_service_ch";
-              private static final String MSG_CHANNEL_ID = "anlik_sohbet_msg_high_ch";
-              public static volatile boolean isAppInForeground = false;
-              private volatile boolean running = true;
-              private PowerManager.WakeLock wakeLock;
-              private final Set<String> seenIds = new HashSet<>();
-
-              @Override
-              public void onCreate() {
-                  super.onCreate();
-                  createChannels();
-                  PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-                  if (pm != null) {
-                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AnlikSohbet::NativeMqttLock");
-                      wakeLock.acquire();
-                  }
-                  new Thread(this::mqttBackgroundLoop).start();
-              }
-
-              @Override
-              public int onStartCommand(Intent intent, int flags, int startId) {
-                  Intent openIntent = new Intent(this, MainActivity.class);
-                  PendingIntent pendingIntent = PendingIntent.getActivity(
-                      this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
-                  );
-
-                  Notification notification = new NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
-                      .setContentTitle("Anlık Sohbet Pro")
-                      .setContentText("Yeni mesajlar için arka planda dinleniyor")
-                      .setSmallIcon(android.R.drawable.ic_dialog_email)
-                      .setContentIntent(pendingIntent)
-                      .setOngoing(true)
-                      .setPriority(NotificationCompat.PRIORITY_MIN)
-                      .build();
-
-                  startForeground(1001, notification);
-                  return START_STICKY;
-              }
-
-              private void mqttBackgroundLoop() {
-                  while (running) {
-                      try (Socket socket = new Socket("broker.emqx.io", 1883)) {
-                          socket.setSoTimeout(60000);
-                          OutputStream out = socket.getOutputStream();
-                          InputStream in = socket.getInputStream();
-
-                          String clientId = "asp_and_bg_" + UUID.randomUUID().toString().substring(0, 8);
-                          byte[] cidBytes = clientId.getBytes(StandardCharsets.UTF_8);
-                          ByteArrayOutputStream connectPayload = new ByteArrayOutputStream();
-                          connectPayload.write(new byte[]{0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0x02, 0x00, 0x2D});
-                          connectPayload.write((cidBytes.length >> 8) & 0xFF);
-                          connectPayload.write(cidBytes.length & 0xFF);
-                          connectPayload.write(cidBytes);
-                          sendPacket(out, 0x10, connectPayload.toByteArray());
-
-                          byte[] connAck = new byte[4];
-                          if (in.read(connAck) < 4) continue;
-
-                          SharedPreferences prefs = getSharedPreferences("AnlikSohbetNativePrefs", Context.MODE_PRIVATE);
-                          String savedCodes = prefs.getString("room_codes", "GENEL1,NOBET2,TEKNO3");
-                          String[] codes = savedCodes.split(",");
-
-                          int pktId = 1;
-                          for (String rawCode : codes) {
-                              String code = rawCode.trim().toUpperCase();
-                              if (code.isEmpty()) continue;
-                              String topic = "tr/fikret/anliksohbet/v25/room/" + code;
-                              byte[] tBytes = topic.getBytes(StandardCharsets.UTF_8);
-                              ByteArrayOutputStream sub = new ByteArrayOutputStream();
-                              sub.write((pktId >> 8) & 0xFF);
-                              sub.write(pktId & 0xFF);
-                              sub.write((tBytes.length >> 8) & 0xFF);
-                              sub.write(tBytes.length & 0xFF);
-                              sub.write(tBytes);
-                              sub.write(0x00);
-                              sendPacket(out, 0x82, sub.toByteArray());
-                              pktId++;
-                          }
-
-                          long lastPing = System.currentTimeMillis();
-                          while (running && socket.isConnected() && !socket.isClosed()) {
-                              if (System.currentTimeMillis() - lastPing >= 25000) {
-                                  out.write(new byte[]{(byte) 0xC0, 0x00});
-                                  out.flush();
-                                  lastPing = System.currentTimeMillis();
-                              }
-
-                              if (in.available() > 0) {
-                                  int header = in.read();
-                                  if (header < 0) break;
-                                  int remLen = readRemainingLength(in);
-                                  byte[] body = new byte[remLen];
-                                  int total = 0;
-                                  while (total < remLen) {
-                                      int r = in.read(body, total, remLen - total);
-                                      if (r <= 0) break;
-                                      total += r;
-                                  }
-
-                                  if ((header & 0xF0) == 0x30 && body.length > 2) {
-                                      int tLen = ((body[0] & 0xFF) << 8) | (body[1] & 0xFF);
-                                      int idx = 2 + tLen;
-                                      if ((header & 0x06) > 0) idx += 2;
-                                      if (idx < body.length) {
-                                          String json = new String(body, idx, body.length - idx, StandardCharsets.UTF_8);
-                                          handleIncomingPacket(json);
-                                      }
-                                  }
-                              } else {
-                                  Thread.sleep(300);
-                              }
-                          }
-                      } catch (Exception ignored) {
-                          try { Thread.sleep(3000); } catch (InterruptedException ignored2) {}
-                      }
-                  }
-              }
-
-              private void handleIncomingPacket(String json) {
-                  if (!json.contains("\"MSG_ADD\"")) return;
-
-                  SharedPreferences prefs = getSharedPreferences("AnlikSohbetNativePrefs", Context.MODE_PRIVATE);
-                  String myUserId = prefs.getString("user_id", "");
-
-                  Matcher sidM = Pattern.compile("\"senderId\":\"([^\"]+)\"").matcher(json);
-                  if (sidM.find() && !myUserId.isEmpty() && myUserId.equals(sidM.group(1))) {
-                      return;
-                  }
-
-                  Matcher midM = Pattern.compile("\"id\":\"(m_[^\"]+)\"").matcher(json);
-                  String msgId = midM.find() ? midM.group(1) : UUID.randomUUID().toString();
-                  synchronized (seenIds) {
-                      if (seenIds.contains(msgId)) return;
-                      seenIds.add(msgId);
-                  }
-
-                  if (isAppInForeground) return;
-
-                  Matcher nameM = Pattern.compile("\"senderName\":\"([^\"]+)\"").matcher(json);
-                  String senderName = nameM.find() ? unescapeJson(nameM.group(1)) : "Yeni Mesaj";
-
-                  String body = "Yeni bir mesaj geldi";
-                  if (json.contains("\"type\":\"image\"")) {
-                      body = "📷 Fotoğraf gönderdi";
-                  } else if (json.contains("\"type\":\"audio\"")) {
-                      body = "🎤 Sesli mesaj gönderdi";
-                  } else {
-                      Matcher txtM = Pattern.compile("\"text\":\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
-                      if (txtM.find()) {
-                          body = unescapeJson(txtM.group(1));
-                      }
-                  }
-
-                  showHighPriorityMessageNotification(senderName, body);
-              }
-
-              private void showHighPriorityMessageNotification(String title, String text) {
-                  Intent openIntent = new Intent(this, MainActivity.class);
-                  openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                  PendingIntent pi = PendingIntent.getActivity(
-                      this, (int) System.currentTimeMillis(), openIntent,
-                      PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
-                  );
-
-                  Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-                  NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MSG_CHANNEL_ID)
-                      .setSmallIcon(android.R.drawable.ic_dialog_chat)
-                      .setContentTitle(title)
-                      .setContentText(text)
-                      .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
-                      .setPriority(NotificationCompat.PRIORITY_MAX)
-                      .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                      .setDefaults(Notification.DEFAULT_ALL)
-                      .setSound(soundUri)
-                      .setVibrate(new long[]{0, 250, 120, 250})
-                      .setAutoCancel(true)
-                      .setFullScreenIntent(pi, true)
-                      .setContentIntent(pi);
-
-                  NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                  if (nm != null) {
-                      nm.notify((int) (System.currentTimeMillis() % 100000) + 2000, builder.build());
-                  }
-              }
-
-              private String unescapeJson(String s) {
-                  return s.replace("\\n", "\n").replace("\\\"", "\"").replace("\\\\", "\\");
-              }
-
-              private void sendPacket(OutputStream out, int type, byte[] payload) throws Exception {
-                  out.write(type);
-                  int len = payload.length;
-                  do {
-                      int digit = len % 128;
-                      len /= 128;
-                      if (len > 0) digit |= 0x80;
-                      out.write(digit);
-                  } while (len > 0);
-                  out.write(payload);
-                  out.flush();
-              }
-
-              private int readRemainingLength(InputStream in) throws Exception {
-                  int mult = 1, val = 0, digit;
-                  do {
-                      digit = in.read();
-                      if (digit < 0) return 0;
-                      val += (digit & 127) * mult;
-                      mult *= 128;
-                  } while ((digit & 128) != 0);
-                  return val;
-              }
-
-              private void createChannels() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      NotificationManager nm = getSystemService(NotificationManager.class);
-                      if (nm == null) return;
-
-                      NotificationChannel serviceCh = new NotificationChannel(
-                          SERVICE_CHANNEL_ID, "Arka Plan Bağlantı Hizmeti", NotificationManager.IMPORTANCE_MIN
-                      );
-                      nm.createNotificationChannel(serviceCh);
-
-                      Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-                      AudioAttributes attrs = new AudioAttributes.Builder()
-                          .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                          .build();
-
-                      NotificationChannel msgCh = new NotificationChannel(
-                          MSG_CHANNEL_ID, "Anlık Gelen Mesajlar", NotificationManager.IMPORTANCE_HIGH
-                      );
-                      msgCh.enableLights(true);
-                      msgCh.enableVibration(true);
-                      msgCh.setVibrationPattern(new long[]{0, 250, 120, 250});
-                      msgCh.setSound(soundUri, attrs);
-                      msgCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-                      nm.createNotificationChannel(msgCh);
-                  }
-              }
-
-              @Override
-              public void onDestroy() {
-                  running = false;
-                  if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-                  super.onDestroy();
-              }
-
-              @Override
-              public IBinder onBind(Intent intent) {
-                  return null;
-              }
-          }
-          EOF
-
-          cat << 'EOF' > "$PKG_DIR/MainActivity.java"
-          package com.fikret.anliksohbet;
-
-          import android.Manifest;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.PowerManager;
-          import android.provider.Settings;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.PermissionRequest;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebView;
-          import androidx.core.app.ActivityCompat;
-          import androidx.core.content.ContextCompat;
-          import com.getcapacitor.BridgeActivity;
-          import java.util.ArrayList;
-          import java.util.List;
-
-          public class MainActivity extends BridgeActivity {
-
-              public class NativeSyncBridge {
-                  @JavascriptInterface
-                  public void syncRoomsAndUser(String userId, String roomCodesCsv) {
-                      SharedPreferences prefs = getSharedPreferences("AnlikSohbetNativePrefs", Context.MODE_PRIVATE);
-                      prefs.edit()
-                          .putString("user_id", userId != null ? userId : "")
-                          .putString("room_codes", roomCodesCsv != null ? roomCodesCsv : "GENEL1,NOBET2,TEKNO3")
-                          .apply();
-                  }
-
-                  @JavascriptInterface
-                  public void openAppPermissionSettings() {
-                      Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                      intent.setData(Uri.parse("package:" + getPackageName()));
-                      startActivity(intent);
-                  }
-
-                  @JavascriptInterface
-                  public void requestBatteryUnrestricted() {
-                      requestIgnoreBatteryOptimization();
-                  }
-              }
-
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  requestAllAppPermissions();
-                  startKeepAliveService();
-              }
-
-              @Override
-              public void onStart() {
-                  super.onStart();
-                  WebView webView = getBridge().getWebView();
-                  if (webView != null) {
-                      webView.addJavascriptInterface(new NativeSyncBridge(), "AndroidNativeBridge");
-                      webView.setWebChromeClient(new WebChromeClient() {
-                          @Override
-                          public void onPermissionRequest(final PermissionRequest request) {
-                              runOnUiThread(() -> request.grant(request.getResources()));
-                          }
-                      });
-                  }
-              }
-
-              @Override
-              public void onResume() {
-                  super.onResume();
-                  ChatKeepAliveService.isAppInForeground = true;
-              }
-
-              @Override
-              public void onPause() {
-                  super.onPause();
-                  ChatKeepAliveService.isAppInForeground = false;
-              }
-
-              private void startKeepAliveService() {
-                  Intent serviceIntent = new Intent(this, ChatKeepAliveService.class);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      startForegroundService(serviceIntent);
-                  } else {
-                      startService(serviceIntent);
-                  }
-              }
-
-              private void requestIgnoreBatteryOptimization() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                      PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-                      if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                          try {
-                              Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                              intent.setData(Uri.parse("package:" + getPackageName()));
-                              startActivity(intent);
-                          } catch (Exception ignored) {}
-                      }
-                  }
-              }
-
-              private void requestAllAppPermissions() {
-                  List<String> perms = new ArrayList<>();
-                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                      perms.add(Manifest.permission.RECORD_AUDIO);
-                  }
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                          perms.add(Manifest.permission.POST_NOTIFICATIONS);
-                      }
-                  }
-                  if (!perms.isEmpty()) {
-                      ActivityCompat.requestPermissions(this, perms.toArray(new String[0]), 101);
-                  }
-                  requestIgnoreBatteryOptimization();
-              }
-          }
-          EOF
+          if [ -f "$MANIFEST" ]; then
+            grep -q "POST_NOTIFICATIONS" "$MANIFEST" || sed -i '/<application/i \    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />' "$MANIFEST"
+          fi
 
       - name: Debug APK Derle
         run: |
@@ -523,9 +71,8 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: APK Dosyasını Yayınla
+      - name: APK Dosyasını Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Anlik-Sohbet-Pro-Bildirimli-APK
+          name: AnlikSohbetPro-Debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
